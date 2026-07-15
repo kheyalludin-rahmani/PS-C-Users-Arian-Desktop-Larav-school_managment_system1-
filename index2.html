@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ $documentTitle ?? 'Document' }}</title>
+<style>
+    @page {
+        margin: 110px 35px 70px 35px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+        font-family: 'DejaVu Sans', sans-serif;
+        font-size: 11px;
+        color: #1F2937;
+        line-height: 1.5;
+    }
+
+    /* ── Header (repeats on every page) ───────────────────── */
+    header {
+        position: fixed;
+        top: -100px;
+        left: 0px;
+        right: 0px;
+        height: 90px;
+    }
+
+    .header-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .header-table td {
+        vertical-align: middle;
+        padding: 0;
+    }
+
+    .company-logo {
+        max-height: 50px;
+        max-width: 140px;
+    }
+
+    .company-name {
+        font-size: 17px;
+        font-weight: bold;
+        color: #4338CA;
+        margin: 0 0 2px 0;
+    }
+    .company-tagline {
+        font-size: 9px;
+        color: #6B7280;
+        margin: 0 0 4px 0;
+    }
+    .company-meta {
+        font-size: 8.5px;
+        color: #9CA3AF;
+        line-height: 1.4;
+    }
+
+    .doc-title-box {
+        text-align: right;
+    }
+    .doc-title {
+        font-size: 16px;
+        font-weight: bold;
+        color: #111827;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .doc-subtitle {
+        font-size: 9.5px;
+        color: #6B7280;
+        margin-top: 2px;
+    }
+
+    .header-rule {
+        border-bottom: 2px solid #4338CA;
+        margin-top: 8px;
+    }
+
+    /* ── Footer (repeats on every page) ───────────────────── */
+    footer {
+        position: fixed;
+        bottom: -60px;
+        left: 0px;
+        right: 0px;
+        height: 50px;
+        border-top: 1px solid #E5E7EB;
+        padding-top: 8px;
+    }
+    .footer-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .footer-table td {
+        font-size: 8.5px;
+        color: #9CA3AF;
+        vertical-align: middle;
+    }
+    .footer-right {
+        text-align: right;
+    }
+    .footer-center {
+        text-align: center;
+    }
+
+    /* ── Generic content helpers reused by child views ────── */
+    .section-title {
+        font-size: 12px;
+        font-weight: bold;
+        color: #374151;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin: 18px 0 8px 0;
+        padding-bottom: 4px;
+        border-bottom: 1px solid #E5E7EB;
+    }
+
+    table.data-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 4px;
+    }
+    table.data-table th {
+        background-color: #F3F4F6;
+        color: #374151;
+        font-size: 9.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        padding: 6px 8px;
+        text-align: left;
+        border-bottom: 1px solid #D1D5DB;
+    }
+    table.data-table td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #F3F4F6;
+        font-size: 10.5px;
+    }
+    table.data-table tr:last-child td {
+        border-bottom: none;
+    }
+    .text-right  { text-align: right; }
+    .text-center { text-align: center; }
+    .text-muted  { color: #9CA3AF; }
+    .font-bold   { font-weight: bold; }
+
+    .badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 8px;
+        font-size: 8.5px;
+        font-weight: bold;
+    }
+    .badge-green  { background-color: #D1FAE5; color: #065F46; }
+    .badge-amber  { background-color: #FEF3C7; color: #92400E; }
+    .badge-red    { background-color: #FEE2E2; color: #991B1B; }
+    .badge-blue   { background-color: #DBEAFE; color: #1E40AF; }
+    .badge-gray   { background-color: #F3F4F6; color: #374151; }
+
+    .summary-box {
+        background-color: #F9FAFB;
+        border: 1px solid #E5E7EB;
+        border-radius: 4px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+    }
+</style>
+</head>
+<body>
+
+    {{-- ── HEADER ──────────────────────────────────────────── --}}
+    <header>
+        <table class="header-table">
+            <tr>
+                <td style="width: 55%;">
+                    @php
+                        $logoPath = public_path(config('company.logo'));
+                    @endphp
+                    @if(file_exists($logoPath))
+                        <img src="{{ $logoPath }}" class="company-logo">
+                    @endif
+                    <p class="company-name">{{ config('company.name') }}</p>
+                    <p class="company-tagline">{{ config('company.tagline') }}</p>
+                    <p class="company-meta">
+                        {{ config('company.address') }}<br>
+                        Tel: {{ config('company.phone') }} &nbsp;|&nbsp; {{ config('company.email') }}<br>
+                        Tax ID: {{ config('company.tax_id') }}
+                    </p>
+                </td>
+                <td style="width: 45%;" class="doc-title-box">
+                    <p class="doc-title">{{ $documentTitle ?? 'Document' }}</p>
+                    @if(!empty($documentSubtitle))
+                        <p class="doc-subtitle">{{ $documentSubtitle }}</p>
+                    @endif
+                </td>
+            </tr>
+        </table>
+        <div class="header-rule"></div>
+    </header>
+
+    {{-- ── FOOTER ──────────────────────────────────────────── --}}
+    <footer>
+        <table class="footer-table">
+            <tr>
+                <td style="width: 33%;">
+                    {{ config('company.name') }}
+                </td>
+                <td style="width: 34%;" class="footer-center">
+                    Generated on {{ now()->format('d M Y, H:i') }}
+                </td>
+                <td style="width: 33%;" class="footer-right">
+                    Page <span class="page-num"></span> of <span class="page-count"></span>
+                </td>
+            </tr>
+        </table>
+    </footer>
+
+    {{-- ── MAIN CONTENT (filled by child view) ────────────── --}}
+    <main>
+        {{ $slot }}
+    </main>
+
+    {{-- DomPDF-specific script that injects live page numbers --}}
+    <script type="text/php">
+        if (isset($pdf)) {
+            $font = $fontMetrics->getFont("DejaVu Sans", "normal");
+            $pdf->page_text(520, 805, "{PAGE_NUM}", $font, 8, array(0.6,0.6,0.6));
+        }
+    </script>
+
+</body>
+</html>

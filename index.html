@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CakePro — Production Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ── Reset & Base ───────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-base:      #0B0D14;
+  --bg-surface:   #13161F;
+  --bg-elevated:  #1A1D2A;
+  --bg-hover:     #1F2333;
+  --border:       rgba(255,255,255,0.06);
+  --border-light: rgba(255,255,255,0.10);
+
+  --primary:      #6366F1;
+  --primary-glow: rgba(99,102,241,0.20);
+  --primary-dim:  rgba(99,102,241,0.12);
+  --emerald:      #10B981;
+  --emerald-glow: rgba(16,185,129,0.20);
+  --amber:        #F59E0B;
+  --amber-glow:   rgba(245,158,11,0.20);
+  --rose:         #F43F5E;
+  --rose-glow:    rgba(244,63,94,0.20);
+  --sky:          #38BDF8;
+  --sky-glow:     rgba(56,189,248,0.20);
+
+  --text-primary:   #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted:     #475569;
+  --text-accent:    #6366F1;
+
+  --sidebar-w:    240px;
+  --sidebar-w-sm: 64px;
+  --topbar-h:     56px;
+
+  --radius-sm: 8px;
+  --radius:    12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4), 0 1px 2px rgba(0,0,0,0.3);
+  --shadow:    0 4px 16px rgba(0,0,0,0.4), 0 2px 6px rgba(0,0,0,0.3);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.4);
+
+  --transition: 200ms cubic-bezier(0.4,0,0.2,1);
+  --transition-slow: 350ms cubic-bezier(0.4,0,0.2,1);
+}
+
+html { font-size: 14px; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 99px; }
+
+/* ── Sidebar ────────────────────────────────────────────── */
+.sidebar {
+  width: var(--sidebar-w);
+  min-height: 100vh;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0;
+  z-index: 100;
+  transition: width var(--transition-slow);
+  overflow: hidden;
+}
+.sidebar.collapsed { width: var(--sidebar-w-sm); }
+
+/* Logo */
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: var(--topbar-h);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.logo-icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--primary), #818CF8);
+  border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 20px var(--primary-glow);
+}
+.logo-icon svg { width: 18px; height: 18px; color: white; }
+.logo-text {
+  font-size: 15px; font-weight: 700;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  background: linear-gradient(135deg, #F1F5F9, #94A3B8);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  transition: opacity var(--transition);
+}
+.sidebar.collapsed .logo-text { opacity: 0; pointer-events: none; }
+
+/* Nav */
+.sidebar-nav { flex: 1; padding: 12px 8px; overflow-y: auto; overflow-x: hidden; }
+.nav-section-label {
+  font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+  color: var(--text-muted); text-transform: uppercase;
+  padding: 8px 10px 4px;
+  white-space: nowrap;
+  transition: opacity var(--transition);
+}
+.sidebar.collapsed .nav-section-label { opacity: 0; }
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  cursor: pointer; position: relative;
+  transition: background var(--transition), color var(--transition);
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+.nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.nav-item.active {
+  background: var(--primary-dim);
+  color: var(--primary);
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute; left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 3px; height: 60%;
+  background: var(--primary);
+  border-radius: 0 3px 3px 0;
+}
+.nav-icon {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+  transition: background var(--transition);
+}
+.nav-item.active .nav-icon { background: var(--primary-glow); }
+.nav-icon svg { width: 17px; height: 17px; }
+.nav-label {
+  font-size: 13.5px; font-weight: 500;
+  transition: opacity var(--transition), width var(--transition);
+}
+.sidebar.collapsed .nav-label { opacity: 0; width: 0; overflow: hidden; }
+
+/* Badge */
+.nav-badge {
+  margin-left: auto; font-size: 10px; font-weight: 600;
+  background: var(--rose); color: white;
+  padding: 1px 5px; border-radius: 99px; flex-shrink: 0;
+  transition: opacity var(--transition);
+}
+.sidebar.collapsed .nav-badge { opacity: 0; }
+
+/* Collapse toggle */
+.sidebar-toggle {
+  padding: 12px 8px;
+  border-top: 1px solid var(--border);
+}
+.toggle-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  cursor: pointer; color: var(--text-secondary);
+  transition: background var(--transition), color var(--transition);
+  background: none; border: none; width: 100%;
+}
+.toggle-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.toggle-icon { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.toggle-icon svg { width: 17px; height: 17px; transition: transform var(--transition); }
+.sidebar.collapsed .toggle-icon svg { transform: rotate(180deg); }
+.sidebar.collapsed .toggle-btn .nav-label { opacity: 0; width: 0; overflow: hidden; }
+
+/* User section */
+.sidebar-user {
+  padding: 10px 8px;
+  border-top: 1px solid var(--border);
+}
+.user-card {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.user-card:hover { background: var(--bg-hover); }
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--emerald));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: white;
+  flex-shrink: 0;
+}
+.user-info { min-width: 0; transition: opacity var(--transition); }
+.user-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-role { font-size: 11px; color: var(--text-muted); }
+.sidebar.collapsed .user-info { opacity: 0; width: 0; overflow: hidden; }
+
+/* ── Main area ──────────────────────────────────────────── */
+.main {
+  flex: 1;
+  margin-left: var(--sidebar-w);
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  transition: margin-left var(--transition-slow);
+}
+.main.sidebar-collapsed { margin-left: var(--sidebar-w-sm); }
+
+/* Topbar */
+.topbar {
+  height: var(--topbar-h);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 24px;
+  position: sticky; top: 0; z-index: 50;
+}
+.topbar-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.topbar-subtitle { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+.topbar-spacer { flex: 1; }
+.topbar-action {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: var(--radius-sm);
+  background: var(--primary-dim); border: 1px solid rgba(99,102,241,0.3);
+  color: var(--primary); font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all var(--transition);
+  text-decoration: none;
+}
+.topbar-action:hover { background: var(--primary); color: white; border-color: var(--primary); }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: var(--radius-sm);
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all var(--transition); position: relative;
+}
+.icon-btn:hover { background: var(--bg-hover); border-color: var(--border-light); }
+.icon-btn svg { width: 16px; height: 16px; color: var(--text-secondary); }
+.notif-dot {
+  position: absolute; top: 6px; right: 6px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--rose); border: 1.5px solid var(--bg-surface);
+}
+.date-badge {
+  font-size: 12px; color: var(--text-muted);
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  padding: 5px 10px; border-radius: var(--radius-sm);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Content area */
+.content { padding: 24px; flex: 1; }
+
+/* ── KPI Cards ──────────────────────────────────────────── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+  cursor: default;
+}
+.kpi-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  opacity: 0.8;
+  transition: opacity var(--transition);
+}
+.kpi-card::after {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 80px;
+  opacity: 0;
+  transition: opacity var(--transition-slow);
+  pointer-events: none;
+}
+.kpi-card:hover { border-color: var(--border-light); transform: translateY(-2px); box-shadow: var(--shadow); }
+.kpi-card:hover::after { opacity: 1; }
+
+.kpi-card.indigo::before { background: linear-gradient(90deg, var(--primary), #818CF8); }
+.kpi-card.indigo::after  { background: radial-gradient(ellipse at top, var(--primary-glow), transparent 70%); }
+.kpi-card.emerald::before{ background: linear-gradient(90deg, var(--emerald), #34D399); }
+.kpi-card.emerald::after { background: radial-gradient(ellipse at top, var(--emerald-glow), transparent 70%); }
+.kpi-card.amber::before  { background: linear-gradient(90deg, var(--amber), #FCD34D); }
+.kpi-card.amber::after   { background: radial-gradient(ellipse at top, var(--amber-glow), transparent 70%); }
+.kpi-card.rose::before   { background: linear-gradient(90deg, var(--rose), #FB7185); }
+.kpi-card.rose::after    { background: radial-gradient(ellipse at top, var(--rose-glow), transparent 70%); }
+
+.kpi-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.kpi-label { font-size: 12px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.02em; }
+.kpi-icon {
+  width: 32px; height: 32px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+}
+.kpi-icon svg { width: 16px; height: 16px; }
+.kpi-card.indigo .kpi-icon { background: var(--primary-dim); color: var(--primary); }
+.kpi-card.emerald .kpi-icon{ background: var(--emerald-glow); color: var(--emerald); }
+.kpi-card.amber .kpi-icon  { background: var(--amber-glow);   color: var(--amber); }
+.kpi-card.rose .kpi-icon   { background: var(--rose-glow);    color: var(--rose); }
+
+.kpi-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 28px; font-weight: 600;
+  letter-spacing: -1px;
+  color: var(--text-primary);
+  line-height: 1;
+  margin-bottom: 10px;
+}
+.kpi-footer { display: flex; align-items: center; gap: 6px; }
+.kpi-trend {
+  display: flex; align-items: center; gap: 3px;
+  font-size: 11.5px; font-weight: 600;
+  padding: 2px 6px; border-radius: 99px;
+}
+.kpi-trend.up   { background: rgba(16,185,129,0.15); color: #34D399; }
+.kpi-trend.down { background: rgba(244,63,94,0.15);  color: #FB7185; }
+.kpi-trend svg  { width: 10px; height: 10px; }
+.kpi-period { font-size: 11px; color: var(--text-muted); }
+
+/* Sparkline mini chart */
+.kpi-spark { margin-top: 12px; height: 36px; }
+
+/* ── Charts Grid ────────────────────────────────────────── */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.charts-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* ── Panel / Widget base ────────────────────────────────── */
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: border-color var(--transition);
+}
+.panel:hover { border-color: var(--border-light); }
+
+.panel-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.panel-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.panel-subtitle { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+.panel-body { padding: 20px; }
+.panel-action {
+  font-size: 12px; color: var(--text-accent); cursor: pointer;
+  padding: 5px 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--primary-dim); background: var(--primary-dim);
+  transition: all var(--transition); text-decoration: none;
+}
+.panel-action:hover { background: var(--primary); color: white; border-color: var(--primary); }
+
+/* Segmented control */
+.seg-control {
+  display: flex; background: var(--bg-base); border-radius: var(--radius-sm);
+  padding: 2px; gap: 1px;
+}
+.seg-btn {
+  padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 500;
+  color: var(--text-muted); cursor: pointer; transition: all var(--transition);
+  background: none; border: none;
+}
+.seg-btn.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+
+/* ── Revenue chart ──────────────────────────────────────── */
+.chart-container { position: relative; }
+
+/* ── Stats row in chart header ──────────────────────────── */
+.stat-row { display: flex; gap: 24px; }
+.stat-item .stat-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px; font-weight: 600; color: var(--text-primary);
+  letter-spacing: -0.5px;
+}
+.stat-item .stat-lbl { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.stat-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+
+/* ── Orders Table ───────────────────────────────────────── */
+.orders-table { width: 100%; border-collapse: collapse; }
+.orders-table thead th {
+  font-size: 11px; font-weight: 600; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.07em;
+  padding: 10px 16px; text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.orders-table tbody tr {
+  transition: background var(--transition);
+  border-bottom: 1px solid var(--border);
+}
+.orders-table tbody tr:last-child { border-bottom: none; }
+.orders-table tbody tr:hover { background: var(--bg-hover); }
+.orders-table td { padding: 12px 16px; font-size: 13px; }
+
+.order-id {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 500; color: var(--primary);
+}
+.order-customer { font-weight: 500; color: var(--text-primary); }
+.order-product  { color: var(--text-secondary); font-size: 12px; margin-top: 1px; }
+.order-amount {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600; color: var(--text-primary);
+}
+
+/* Status badges */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 99px;
+  font-size: 11px; font-weight: 600;
+}
+.badge::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%;
+}
+.badge-pending  { background: rgba(245,158,11,0.12); color: var(--amber); }
+.badge-pending::before  { background: var(--amber); }
+.badge-confirmed{ background: rgba(99,102,241,0.12); color: var(--primary); }
+.badge-confirmed::before{ background: var(--primary); }
+.badge-delivered{ background: rgba(16,185,129,0.12); color: var(--emerald); }
+.badge-delivered::before{ background: var(--emerald); }
+.badge-cancelled{ background: rgba(244,63,94,0.12);  color: var(--rose); }
+.badge-cancelled::before{ background: var(--rose); }
+.badge-planned  { background: rgba(148,163,184,0.12);color: var(--text-secondary); }
+.badge-planned::before  { background: var(--text-secondary); }
+.badge-progress { background: var(--amber-glow); color: var(--amber); }
+.badge-progress::before { background: var(--amber); animation: blink 1.5s ease infinite; }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── Activity Timeline ──────────────────────────────────── */
+.timeline { display: flex; flex-direction: column; gap: 0; }
+.timeline-item {
+  display: flex; gap: 12px;
+  padding: 10px 0;
+  position: relative;
+}
+.timeline-item + .timeline-item::before {
+  content: '';
+  position: absolute; top: 0; left: 15px;
+  width: 1px; height: 10px;
+  background: var(--border);
+}
+.timeline-dot {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 2px;
+}
+.timeline-dot svg { width: 13px; height: 13px; }
+.dot-indigo  { background: var(--primary-dim); color: var(--primary); }
+.dot-emerald { background: var(--emerald-glow); color: var(--emerald); }
+.dot-amber   { background: var(--amber-glow); color: var(--amber); }
+.dot-rose    { background: var(--rose-glow); color: var(--rose); }
+
+.timeline-content { flex: 1; min-width: 0; }
+.timeline-text { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
+.timeline-text strong { color: var(--text-primary); font-weight: 600; }
+.timeline-time { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family: 'JetBrains Mono', monospace; }
+
+/* ── Low Stock Alerts ───────────────────────────────────── */
+.alert-list { display: flex; flex-direction: column; gap: 8px; }
+.alert-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  transition: all var(--transition);
+}
+.alert-item:hover { border-color: var(--border-light); background: var(--bg-hover); }
+.alert-icon {
+  width: 30px; height: 30px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.alert-icon.critical { background: var(--rose-glow); color: var(--rose); }
+.alert-icon.warning  { background: var(--amber-glow); color: var(--amber); }
+.alert-icon svg { width: 14px; height: 14px; }
+
+.alert-body { flex: 1; min-width: 0; }
+.alert-name { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+.alert-detail{ font-size: 11px; color: var(--text-muted); }
+
+.progress-bar {
+  flex: 1; max-width: 60px; height: 5px;
+  background: var(--bg-base); border-radius: 99px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; border-radius: 99px;
+  transition: width 1s ease;
+}
+.progress-fill.critical { background: var(--rose); }
+.progress-fill.warning  { background: var(--amber); }
+.progress-fill.ok       { background: var(--emerald); }
+
+.alert-pct {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px; font-weight: 600;
+  min-width: 28px; text-align: right;
+}
+.alert-pct.critical { color: var(--rose); }
+.alert-pct.warning  { color: var(--amber); }
+
+/* ── Production Schedule ────────────────────────────────── */
+.schedule-list { display: flex; flex-direction: column; gap: 6px; }
+.schedule-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  transition: all var(--transition);
+}
+.schedule-item:hover { border-color: var(--border-light); }
+.schedule-color {
+  width: 3px; height: 36px; border-radius: 99px; flex-shrink: 0;
+}
+.schedule-info { flex: 1; min-width: 0; }
+.schedule-product { font-size: 13px; font-weight: 500; color: var(--text-primary); }
+.schedule-meta { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.schedule-qty {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; font-weight: 600; color: var(--text-primary);
+}
+
+/* ── 2-col lower grid ───────────────────────────────────── */
+.lower-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.full-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* ── Divider ────────────────────────────────────────────── */
+.divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* ── Tooltip override for Chart.js ─────────────────────── */
+.chartjs-tooltip {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-light) !important;
+  border-radius: var(--radius) !important;
+  padding: 8px 12px !important;
+  font-family: 'Inter', sans-serif !important;
+  box-shadow: var(--shadow) !important;
+}
+
+/* ── Animations ─────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.kpi-card { animation: fadeUp 400ms ease both; }
+.kpi-card:nth-child(1) { animation-delay: 0ms; }
+.kpi-card:nth-child(2) { animation-delay: 60ms; }
+.kpi-card:nth-child(3) { animation-delay: 120ms; }
+.kpi-card:nth-child(4) { animation-delay: 180ms; }
+.panel { animation: fadeUp 400ms ease both; animation-delay: 240ms; }
+
+/* ── Mobile ─────────────────────────────────────────────── */
+@media (max-width: 1280px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .full-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .sidebar { width: var(--sidebar-w-sm); }
+  .sidebar .nav-label, .sidebar .logo-text, .sidebar .nav-badge,
+  .sidebar .nav-section-label, .sidebar .user-info { opacity: 0; width: 0; overflow: hidden; }
+  .main { margin-left: var(--sidebar-w-sm); }
+  .charts-grid { grid-template-columns: 1fr; }
+  .lower-grid { grid-template-columns: 1fr; }
+  .full-grid { grid-template-columns: 1fr; }
+  .charts-grid-3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+  .content { padding: 16px; }
+  .topbar { padding: 0 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- SIDEBAR                                                  -->
+<!-- ══════════════════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+
+  <!-- Logo -->
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2C8 2 4 5 4 9c0 1.5.5 3 1.5 4L12 22l6.5-9C19.5 12 20 10.5 20 9c0-4-4-7-8-7z"/>
+        <circle cx="12" cy="9" r="2.5" fill="currentColor" stroke="none"/>
+      </svg>
+    </div>
+    <span class="logo-text">CakePro</span>
+  </div>
+
+  <!-- Nav -->
+  <nav class="sidebar-nav">
+
+    <div class="nav-section-label">Overview</div>
+
+    <a href="#" class="nav-item active">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        </svg>
+      </div>
+      <span class="nav-label">Dashboard</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 3h18v4H3zM3 10h18v4H3zM3 17h18v4H3z"/>
+        </svg>
+      </div>
+      <span class="nav-label">Analytics</span>
+    </a>
+
+    <div class="nav-section-label" style="margin-top:8px">Operations</div>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <path d="M9 12h6M9 16h4"/>
+        </svg>
+      </div>
+      <span class="nav-label">Orders</span>
+      <span class="nav-badge">7</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M12 2a5 5 0 015 5c0 3-5 8-5 8S7 10 7 7a5 5 0 015-5z"/>
+          <circle cx="12" cy="7" r="2"/>
+          <path d="M5 20c0-3 3-5 7-5s7 2 7 5"/>
+        </svg>
+      </div>
+      <span class="nav-label">Customers</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+          <path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/>
+        </svg>
+      </div>
+      <span class="nav-label">Products</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M2 3h20v4H2zM4 7v14M20 7v14M8 11h8M8 15h8"/>
+        </svg>
+      </div>
+      <span class="nav-label">Inventory</span>
+      <span class="nav-badge">3</span>
+    </a>
+
+    <div class="nav-section-label" style="margin-top:8px">Production</div>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.07 4.93l-1.41 1.41M4.93 4.93l1.41 1.41M20 12h2M2 12h2M19.07 19.07l-1.41-1.41M4.93 19.07l1.41-1.41M12 20v2M12 2v2"/>
+        </svg>
+      </div>
+      <span class="nav-label">Batches</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 19V7l8-4 8 4v12M4 7l8 4 8-4M12 11v8"/>
+          <path d="M8 13v4M16 13v4"/>
+        </svg>
+      </div>
+      <span class="nav-label">Recipes</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+        </svg>
+      </div>
+      <span class="nav-label">Suppliers</span>
+    </a>
+
+    <div class="nav-section-label" style="margin-top:8px">Finance</div>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="1" y="4" width="22" height="16" rx="2"/>
+          <path d="M1 10h22"/>
+        </svg>
+      </div>
+      <span class="nav-label">Payments</span>
+    </a>
+
+    <a href="#" class="nav-item">
+      <div class="nav-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M18 20V10M12 20V4M6 20v-6"/>
+        </svg>
+      </div>
+      <span class="nav-label">Reports</span>
+    </a>
+
+  </nav>
+
+  <!-- Collapse toggle -->
+  <div class="sidebar-toggle">
+    <button class="toggle-btn" onclick="toggleSidebar()">
+      <div class="toggle-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </div>
+      <span class="nav-label">Collapse</span>
+    </button>
+  </div>
+
+  <!-- User -->
+  <div class="sidebar-user">
+    <div class="user-card">
+      <div class="avatar">SA</div>
+      <div class="user-info">
+        <div class="user-name">Sarah Ahmed</div>
+        <div class="user-role">Production Manager</div>
+      </div>
+    </div>
+  </div>
+
+</aside>
+
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- MAIN                                                     -->
+<!-- ══════════════════════════════════════════════════════ -->
+<main class="main" id="main">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div>
+      <div class="topbar-title">Dashboard</div>
+      <div class="topbar-subtitle">Good morning, Sarah — here's what's happening today</div>
+    </div>
+    <div class="topbar-spacer"></div>
+    <span class="date-badge" id="live-date">Mon, 09 Jun 2025</span>
+
+    <div class="icon-btn" title="Search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+    </div>
+    <div class="icon-btn" title="Notifications">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/>
+      </svg>
+      <span class="notif-dot"></span>
+    </div>
+
+    <a href="#" class="topbar-action">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      New Order
+    </a>
+  </header>
+
+
+  <!-- Content -->
+  <div class="content">
+
+    <!-- ── KPI Row ──────────────────────────────────────── -->
+    <div class="kpi-grid">
+
+      <div class="kpi-card indigo">
+        <div class="kpi-top">
+          <span class="kpi-label">Revenue Today</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <line x1="12" y1="1" x2="12" y2="23"/>
+              <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-revenue">$4,820</div>
+        <div class="kpi-footer">
+          <span class="kpi-trend up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="18 15 12 9 6 15"/>
+            </svg>
+            12.4%
+          </span>
+          <span class="kpi-period">vs yesterday</span>
+        </div>
+        <canvas class="kpi-spark" id="spark-revenue"></canvas>
+      </div>
+
+      <div class="kpi-card emerald">
+        <div class="kpi-top">
+          <span class="kpi-label">Orders Placed</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+              <rect x="9" y="3" width="6" height="4" rx="1"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-orders">38</div>
+        <div class="kpi-footer">
+          <span class="kpi-trend up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="18 15 12 9 6 15"/>
+            </svg>
+            8.1%
+          </span>
+          <span class="kpi-period">vs yesterday</span>
+        </div>
+        <canvas class="kpi-spark" id="spark-orders"></canvas>
+      </div>
+
+      <div class="kpi-card amber">
+        <div class="kpi-top">
+          <span class="kpi-label">Units Produced</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+              <path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-units">142</div>
+        <div class="kpi-footer">
+          <span class="kpi-trend down">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+            3.2%
+          </span>
+          <span class="kpi-period">vs yesterday</span>
+        </div>
+        <canvas class="kpi-spark" id="spark-units"></canvas>
+      </div>
+
+      <div class="kpi-card rose">
+        <div class="kpi-top">
+          <span class="kpi-label">Pending Payments</span>
+          <div class="kpi-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+        </div>
+        <div class="kpi-value" id="kpi-pending">$1,240</div>
+        <div class="kpi-footer">
+          <span class="kpi-trend down">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+            5.0%
+          </span>
+          <span class="kpi-period">vs last week</span>
+        </div>
+        <canvas class="kpi-spark" id="spark-pending"></canvas>
+      </div>
+
+    </div><!-- /kpi-grid -->
+
+
+    <!-- ── Revenue + Doughnut ────────────────────────────── -->
+    <div class="charts-grid">
+
+      <!-- Revenue chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Revenue Overview</div>
+            <div class="panel-subtitle">Monthly performance breakdown</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="seg-control">
+              <button class="seg-btn active" onclick="switchRevPeriod('6m',this)">6M</button>
+              <button class="seg-btn" onclick="switchRevPeriod('3m',this)">3M</button>
+              <button class="seg-btn" onclick="switchRevPeriod('1m',this)">1M</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="stat-row" style="margin-bottom:20px">
+            <div class="stat-item">
+              <div class="stat-val">$48,290</div>
+              <div class="stat-lbl"><span class="stat-dot" style="background:var(--primary)"></span>Total Revenue</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">$12,840</div>
+              <div class="stat-lbl"><span class="stat-dot" style="background:var(--emerald)"></span>Payments In</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-val">$3,210</div>
+              <div class="stat-lbl"><span class="stat-dot" style="background:var(--rose)"></span>Refunds</div>
+            </div>
+          </div>
+          <div class="chart-container" style="height:200px">
+            <canvas id="revenueChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Order status donut -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Order Status</div>
+            <div class="panel-subtitle">Current distribution</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-container" style="height:160px">
+            <canvas id="donutChart"></canvas>
+          </div>
+          <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text-secondary)">
+                <span style="width:8px;height:8px;border-radius:50%;background:var(--primary);display:inline-block"></span>
+                Confirmed
+              </span>
+              <span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text-primary)">42%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text-secondary)">
+                <span style="width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block"></span>
+                Pending
+              </span>
+              <span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text-primary)">28%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text-secondary)">
+                <span style="width:8px;height:8px;border-radius:50%;background:var(--emerald);display:inline-block"></span>
+                Delivered
+              </span>
+              <span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text-primary)">22%</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+              <span style="display:flex;align-items:center;gap:6px;color:var(--text-secondary)">
+                <span style="width:8px;height:8px;border-radius:50%;background:var(--rose);display:inline-block"></span>
+                Cancelled
+              </span>
+              <span style="font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text-primary)">8%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /charts-grid -->
+
+
+    <!-- ── Production + Inventory bar charts ─────────────── -->
+    <div class="charts-grid-3">
+
+      <!-- Production output -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Production Output</div>
+            <div class="panel-subtitle">Units / day this week</div>
+          </div>
+          <a href="#" class="panel-action">View batches</a>
+        </div>
+        <div class="panel-body">
+          <div class="chart-container" style="height:160px">
+            <canvas id="productionChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ingredient stock -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Ingredient Stock</div>
+            <div class="panel-subtitle">% of minimum threshold</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-container" style="height:160px">
+            <canvas id="ingredientChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weekly payments -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Payments Collected</div>
+            <div class="panel-subtitle">This week by method</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-container" style="height:160px">
+            <canvas id="paymentsChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /charts-grid-3 -->
+
+
+    <!-- ── Orders Table + Activity + Alerts ──────────────── -->
+    <div class="full-grid">
+
+      <!-- Recent Orders Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Recent Orders</div>
+            <div class="panel-subtitle">Last 8 transactions</div>
+          </div>
+          <a href="#" class="panel-action">View all</a>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Products</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="order-id">ORD-2025-0038</span></td>
+                <td>
+                  <div class="order-customer">Layla Hassan</div>
+                  <div class="order-product">+966 50 123 4567</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Wedding Cake × 1</div>
+                </td>
+                <td><span class="order-amount">$280.00</span></td>
+                <td><span class="badge badge-confirmed">Confirmed</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">Today 09:14</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0037</span></td>
+                <td>
+                  <div class="order-customer">Walk-in</div>
+                  <div class="order-product">—</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Chocolate Cake × 3</div>
+                </td>
+                <td><span class="order-amount">$87.00</span></td>
+                <td><span class="badge badge-delivered">Delivered</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">Today 08:40</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0036</span></td>
+                <td>
+                  <div class="order-customer">Ahmed Al-Rashid</div>
+                  <div class="order-product">+966 55 987 6543</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Birthday Cake × 2, Cupcakes × 12</div>
+                </td>
+                <td><span class="order-amount">$156.00</span></td>
+                <td><span class="badge badge-pending">Pending</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">Today 07:55</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0035</span></td>
+                <td>
+                  <div class="order-customer">Fatima Noor</div>
+                  <div class="order-product">fatima@email.com</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Cheesecake × 1</div>
+                </td>
+                <td><span class="order-amount">$45.00</span></td>
+                <td><span class="badge badge-delivered">Delivered</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">Yesterday</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0034</span></td>
+                <td>
+                  <div class="order-customer">Omar Khalid</div>
+                  <div class="order-product">+966 50 555 0000</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Red Velvet × 2</div>
+                </td>
+                <td><span class="order-amount">$92.00</span></td>
+                <td><span class="badge badge-cancelled">Cancelled</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">Yesterday</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0033</span></td>
+                <td>
+                  <div class="order-customer">Sara Mohammed</div>
+                  <div class="order-product">sara@gmail.com</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Lemon Drizzle × 4</div>
+                </td>
+                <td><span class="order-amount">$120.00</span></td>
+                <td><span class="badge badge-confirmed">Confirmed</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">08 Jun</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0032</span></td>
+                <td>
+                  <div class="order-customer">Walk-in</div>
+                  <div class="order-product">—</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Cupcakes × 24</div>
+                </td>
+                <td><span class="order-amount">$72.00</span></td>
+                <td><span class="badge badge-delivered">Delivered</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">08 Jun</td>
+              </tr>
+              <tr>
+                <td><span class="order-id">ORD-2025-0031</span></td>
+                <td>
+                  <div class="order-customer">Khalid Ibrahim</div>
+                  <div class="order-product">+966 54 321 0987</div>
+                </td>
+                <td>
+                  <div style="font-size:13px;color:var(--text-secondary)">Corporate Box × 5</div>
+                </td>
+                <td><span class="order-amount">$350.00</span></td>
+                <td><span class="badge badge-confirmed">Confirmed</span></td>
+                <td style="color:var(--text-muted);font-size:12px;font-family:'JetBrains Mono',monospace">07 Jun</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Activity Timeline -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">Activity</div>
+            <div class="panel-subtitle">Live updates</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="timeline">
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text"><strong>BATCH-2025-014</strong> completed — 60 Wedding Cakes added to stock</div>
+                <div class="timeline-time">09:22 today</div>
+              </div>
+            </div>
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-indigo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+                  <rect x="9" y="3" width="6" height="4" rx="1"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text">New order <strong>ORD-2025-0038</strong> placed by Layla Hassan · $280</div>
+                <div class="timeline-time">09:14 today</div>
+              </div>
+            </div>
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                  <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text"><strong>Flour</strong> stock below minimum — 8 kg remaining (min: 20 kg)</div>
+                <div class="timeline-time">08:50 today</div>
+              </div>
+            </div>
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-indigo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="1" y="4" width="22" height="16" rx="2"/>
+                  <line x1="1" y1="10" x2="23" y2="10"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text">Payment <strong>PAY-2025-0041</strong> received · $350 bank transfer</div>
+                <div class="timeline-time">08:30 today</div>
+              </div>
+            </div>
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text"><strong>BATCH-2025-015</strong> started — 40 Chocolate Cakes in progress</div>
+                <div class="timeline-time">08:00 today</div>
+              </div>
+            </div>
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text">Order <strong>ORD-2025-0034</strong> cancelled — stock returned</div>
+                <div class="timeline-time">Yesterday 17:45</div>
+              </div>
+            </div>
+
+            <div class="timeline-item">
+              <div class="timeline-dot dot-indigo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+                </svg>
+              </div>
+              <div class="timeline-content">
+                <div class="timeline-text">New customer <strong>Fatima Noor</strong> registered</div>
+                <div class="timeline-time">Yesterday 14:20</div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- Low Stock Alerts + Production Schedule -->
+      <div style="display:flex;flex-direction:column;gap:16px">
+
+        <!-- Low Stock -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Low Stock Alerts</div>
+              <div class="panel-subtitle">3 items need attention</div>
+            </div>
+            <a href="#" class="panel-action">Reorder</a>
+          </div>
+          <div class="panel-body">
+            <div class="alert-list">
+
+              <div class="alert-item">
+                <div class="alert-icon critical">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </div>
+                <div class="alert-body">
+                  <div class="alert-name">Flour</div>
+                  <div class="alert-detail">8 kg left · min 20 kg</div>
+                </div>
+                <div class="progress-bar"><div class="progress-fill critical" style="width:40%"></div></div>
+                <span class="alert-pct critical">40%</span>
+              </div>
+
+              <div class="alert-item">
+                <div class="alert-icon critical">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                </div>
+                <div class="alert-body">
+                  <div class="alert-name">Cocoa Powder</div>
+                  <div class="alert-detail">1.2 kg left · min 5 kg</div>
+                </div>
+                <div class="progress-bar"><div class="progress-fill critical" style="width:24%"></div></div>
+                <span class="alert-pct critical">24%</span>
+              </div>
+
+              <div class="alert-item">
+                <div class="alert-icon warning">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                </div>
+                <div class="alert-body">
+                  <div class="alert-name">Vanilla Extract</div>
+                  <div class="alert-detail">120 ml left · min 200 ml</div>
+                </div>
+                <div class="progress-bar"><div class="progress-fill warning" style="width:60%"></div></div>
+                <span class="alert-pct warning">60%</span>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- Production Schedule -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">Today's Schedule</div>
+              <div class="panel-subtitle">4 batches planned</div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="schedule-list">
+
+              <div class="schedule-item">
+                <div class="schedule-color" style="background:var(--emerald)"></div>
+                <div class="schedule-info">
+                  <div class="schedule-product">Chocolate Cake</div>
+                  <div class="schedule-meta"><span class="badge badge-progress" style="font-size:10px;padding:2px 6px">In Progress</span> · Started 08:00</div>
+                </div>
+                <div class="schedule-qty">40 units</div>
+              </div>
+
+              <div class="schedule-item">
+                <div class="schedule-color" style="background:var(--primary)"></div>
+                <div class="schedule-info">
+                  <div class="schedule-product">Red Velvet Cake</div>
+                  <div class="schedule-meta"><span class="badge badge-planned" style="font-size:10px;padding:2px 6px">Planned</span> · 11:00 AM</div>
+                </div>
+                <div class="schedule-qty">25 units</div>
+              </div>
+
+              <div class="schedule-item">
+                <div class="schedule-color" style="background:var(--amber)"></div>
+                <div class="schedule-info">
+                  <div class="schedule-product">Birthday Cupcakes</div>
+                  <div class="schedule-meta"><span class="badge badge-planned" style="font-size:10px;padding:2px 6px">Planned</span> · 13:30</div>
+                </div>
+                <div class="schedule-qty">60 units</div>
+              </div>
+
+              <div class="schedule-item">
+                <div class="schedule-color" style="background:var(--sky)"></div>
+                <div class="schedule-info">
+                  <div class="schedule-product">Lemon Drizzle</div>
+                  <div class="schedule-meta"><span class="badge badge-planned" style="font-size:10px;padding:2px 6px">Planned</span> · 15:00</div>
+                </div>
+                <div class="schedule-qty">18 units</div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div><!-- right column -->
+
+    </div><!-- /full-grid -->
+
+  </div><!-- /content -->
+</main>
+
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- JAVASCRIPT                                               -->
+<!-- ══════════════════════════════════════════════════════ -->
+<script>
+
+// ── Sidebar toggle ────────────────────────────────────────
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const mn = document.getElementById('main');
+  sb.classList.toggle('collapsed');
+  mn.classList.toggle('sidebar-collapsed');
+}
+
+// ── Live date ─────────────────────────────────────────────
+(function() {
+  const el = document.getElementById('live-date');
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const d = new Date();
+  el.textContent = `${days[d.getDay()]}, ${String(d.getDate()).padStart(2,'0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+})();
+
+// ── Chart defaults ────────────────────────────────────────
+Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+Chart.defaults.color = '#64748B';
+
+const BG_SURFACE  = '#13161F';
+const BORDER_CLR  = 'rgba(255,255,255,0.06)';
+const PRIMARY     = '#6366F1';
+const EMERALD     = '#10B981';
+const AMBER       = '#F59E0B';
+const ROSE        = '#F43F5E';
+const SKY         = '#38BDF8';
+const TEXT_MUTED  = '#64748B';
+
+// ── Shared tooltip config ─────────────────────────────────
+const tooltipCfg = {
+  backgroundColor: '#1A1D2A',
+  borderColor:     'rgba(255,255,255,0.10)',
+  borderWidth:     1,
+  titleColor:      '#F1F5F9',
+  bodyColor:       '#94A3B8',
+  padding:         { x: 12, y: 10 },
+  cornerRadius:    10,
+  titleFont:       { weight: '600', size: 12 },
+  bodyFont:        { size: 12 },
+  displayColors:   true,
+  boxWidth:        8, boxHeight: 8, boxPadding: 4,
+};
+
+// ── Sparklines ────────────────────────────────────────────
+function sparkline(id, data, color) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map((_,i) => i),
+      datasets: [{ data, borderColor: color, borderWidth: 1.5,
+        fill: true,
+        backgroundColor: color.replace(')', ',0.12)').replace('rgb(', 'rgba('),
+        pointRadius: 0, tension: 0.4 }]
+    },
+    options: {
+      animation: { duration: 800, easing: 'easeOutQuart' },
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } }
+    }
+  });
+}
+
+sparkline('spark-revenue', [28,32,27,38,35,42,48,44,52,50,56,60], PRIMARY);
+sparkline('spark-orders',  [18,22,16,24,20,28,25,30,27,32,35,38], EMERALD);
+sparkline('spark-units',   [160,148,155,162,150,145,158,148,152,146,144,142], AMBER);
+sparkline('spark-pending', [1800,1650,1720,1580,1490,1400,1520,1380,1340,1290,1260,1240], ROSE);
+
+// ── Revenue chart ─────────────────────────────────────────
+const revenueData6m = {
+  labels:   ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+  revenue:  [32000, 38000, 34000, 42000, 45000, 48290],
+  payments: [28000, 31000, 29000, 36000, 38000, 42800],
+};
+const revenueData3m = {
+  labels:   ['Apr', 'May', 'Jun'],
+  revenue:  [42000, 45000, 48290],
+  payments: [36000, 38000, 42800],
+};
+const revenueData1m = {
+  labels:   ['W1', 'W2', 'W3', 'W4'],
+  revenue:  [10200, 11800, 13400, 12890],
+  payments: [8900,  10200, 12100, 11600],
+};
+
+let revenueChart;
+function buildRevenueChart(data) {
+  if (revenueChart) revenueChart.destroy();
+  const ctx = document.getElementById('revenueChart');
+  revenueChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.labels,
+      datasets: [
+        {
+          label: 'Revenue',
+          data: data.revenue,
+          backgroundColor: `${PRIMARY}CC`,
+          hoverBackgroundColor: PRIMARY,
+          borderRadius: 6,
+          borderSkipped: false,
+          order: 1,
+        },
+        {
+          label: 'Payments In',
+          data: data.payments,
+          type: 'line',
+          borderColor: EMERALD,
+          backgroundColor: `${EMERALD}15`,
+          borderWidth: 2,
+          pointRadius: 4,
+          pointBackgroundColor: EMERALD,
+          pointBorderColor: BG_SURFACE,
+          pointBorderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          order: 0,
+        }
+      ]
+    },
+    options: {
+      animation: { duration: 800, easing: 'easeOutQuart' },
+      responsive: true, maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...tooltipCfg,
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: $${ctx.parsed.y.toLocaleString()}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: BORDER_CLR, drawBorder: false },
+          ticks: { font: { size: 12 } }
+        },
+        y: {
+          grid: { color: BORDER_CLR, drawBorder: false },
+          ticks: {
+            font: { size: 11 },
+            callback: v => '$' + (v/1000) + 'k'
+          }
+        }
+      }
+    }
+  });
+}
+buildRevenueChart(revenueData6m);
+
+function switchRevPeriod(period, btn) {
+  document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const map = { '6m': revenueData6m, '3m': revenueData3m, '1m': revenueData1m };
+  buildRevenueChart(map[period]);
+}
+
+// ── Order status donut ────────────────────────────────────
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Confirmed', 'Pending', 'Delivered', 'Cancelled'],
+    datasets: [{
+      data: [42, 28, 22, 8],
+      backgroundColor: [`${PRIMARY}CC`, `${AMBER}CC`, `${EMERALD}CC`, `${ROSE}CC`],
+      hoverBackgroundColor: [PRIMARY, AMBER, EMERALD, ROSE],
+      borderColor: BG_SURFACE,
+      borderWidth: 3,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    animation: { animateRotate: true, duration: 900, easing: 'easeOutQuart' },
+    responsive: true, maintainAspectRatio: false,
+    cutout: '72%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipCfg,
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` }
+      }
+    }
+  }
+});
+
+// ── Production output bar ─────────────────────────────────
+new Chart(document.getElementById('productionChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    datasets: [
+      {
+        label: 'Produced',
+        data: [145, 162, 138, 175, 155, 142, 0],
+        backgroundColor: (ctx) => {
+          const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 200);
+          g.addColorStop(0, `${EMERALD}CC`);
+          g.addColorStop(1, `${EMERALD}44`);
+          return g;
+        },
+        borderRadius: 5, borderSkipped: false,
+      },
+      {
+        label: 'Planned',
+        data: [0, 0, 0, 0, 0, 0, 143],
+        backgroundColor: `${TEXT_MUTED}44`,
+        borderRadius: 5, borderSkipped: false,
+      }
+    ]
+  },
+  options: {
+    animation: { duration: 700 },
+    responsive: true, maintainAspectRatio: false,
+    interaction: { intersect: false, mode: 'index' },
+    plugins: {
+      legend: { display: false },
+      tooltip: { ...tooltipCfg }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: {
+        grid: { color: BORDER_CLR, drawBorder: false },
+        ticks: { font: { size: 11 }, stepSize: 50 }
+      }
+    }
+  }
+});
+
+// ── Ingredient stock horizontal bar ──────────────────────
+new Chart(document.getElementById('ingredientChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Flour', 'Sugar', 'Butter', 'Eggs', 'Cocoa', 'Vanilla'],
+    datasets: [{
+      label: '% of minimum',
+      data: [40, 85, 92, 78, 24, 60],
+      backgroundColor: [
+        `${ROSE}BB`, `${EMERALD}BB`, `${EMERALD}BB`,
+        `${EMERALD}BB`, `${ROSE}BB`, `${AMBER}BB`
+      ],
+      hoverBackgroundColor: [ROSE, EMERALD, EMERALD, EMERALD, ROSE, AMBER],
+      borderRadius: 4, borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    animation: { duration: 700 },
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipCfg,
+        callbacks: { label: ctx => ` Stock: ${ctx.parsed.x}% of minimum` }
+      }
+    },
+    scales: {
+      x: {
+        max: 100,
+        grid: { color: BORDER_CLR, drawBorder: false },
+        ticks: { font: { size: 11 }, callback: v => v + '%' }
+      },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+
+// ── Payments by method line ───────────────────────────────
+new Chart(document.getElementById('paymentsChart'), {
+  type: 'line',
+  data: {
+    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    datasets: [
+      {
+        label: 'Cash',
+        data: [820, 940, 760, 1100, 890, 1040, 480],
+        borderColor: EMERALD, backgroundColor: `${EMERALD}15`,
+        borderWidth: 2, pointRadius: 3, pointBackgroundColor: EMERALD,
+        pointBorderColor: BG_SURFACE, pointBorderWidth: 2,
+        fill: false, tension: 0.4,
+      },
+      {
+        label: 'Card',
+        data: [1200, 1380, 1100, 1560, 1320, 1480, 720],
+        borderColor: PRIMARY, backgroundColor: `${PRIMARY}15`,
+        borderWidth: 2, pointRadius: 3, pointBackgroundColor: PRIMARY,
+        pointBorderColor: BG_SURFACE, pointBorderWidth: 2,
+        fill: false, tension: 0.4,
+      },
+      {
+        label: 'Transfer',
+        data: [400, 350, 500, 480, 420, 380, 180],
+        borderColor: SKY, backgroundColor: `${SKY}15`,
+        borderWidth: 2, pointRadius: 3, pointBackgroundColor: SKY,
+        pointBorderColor: BG_SURFACE, pointBorderWidth: 2,
+        fill: false, tension: 0.4,
+      }
+    ]
+  },
+  options: {
+    animation: { duration: 800 },
+    responsive: true, maintainAspectRatio: false,
+    interaction: { intersect: false, mode: 'index' },
+    plugins: {
+      legend: {
+        display: true, position: 'bottom',
+        labels: {
+          font: { size: 11 }, boxWidth: 8, boxHeight: 8,
+          padding: 12, color: TEXT_MUTED,
+          usePointStyle: true, pointStyle: 'circle',
+        }
+      },
+      tooltip: {
+        ...tooltipCfg,
+        callbacks: { label: ctx => ` ${ctx.dataset.label}: $${ctx.parsed.y.toLocaleString()}` }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: {
+        grid: { color: BORDER_CLR, drawBorder: false },
+        ticks: { font: { size: 11 }, callback: v => '$' + (v/1000).toFixed(1) + 'k' }
+      }
+    }
+  }
+});
+
+// ── Animate progress bars on load ────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.progress-fill').forEach(el => {
+    const w = el.style.width;
+    el.style.width = '0%';
+    setTimeout(() => { el.style.width = w; }, 300);
+  });
+});
+
+// ── KPI counter animation ─────────────────────────────────
+function animateValue(el, start, end, prefix, suffix, duration) {
+  const startTs = performance.now();
+  const step = (ts) => {
+    const progress = Math.min((ts - startTs) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    const current = Math.floor(start + (end - start) * ease);
+    el.textContent = prefix + current.toLocaleString() + suffix;
+    if (progress < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+setTimeout(() => {
+  animateValue(document.getElementById('kpi-revenue'), 0, 4820, '$', '', 1000);
+  animateValue(document.getElementById('kpi-orders'),  0, 38,   '',  '', 800);
+  animateValue(document.getElementById('kpi-units'),   0, 142,  '',  '', 900);
+  animateValue(document.getElementById('kpi-pending'), 0, 1240, '$', '', 1100);
+}, 200);
+
+</script>
+</body>
+</html>
